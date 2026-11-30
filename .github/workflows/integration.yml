@@ -92,12 +92,12 @@ jobs:
         # Create many Python files with issues
         for i in {1..100}; do
           cat > "file_$i.py" << EOF
-def bad_function(  ):
-    x=1
-    y=2
-    print(x+y)
-    return x+y
-EOF
+        def bad_function(  ):
+            x=1
+            y=2
+            print(x+y)
+            return x+y
+        EOF
         done
         
         git add .
