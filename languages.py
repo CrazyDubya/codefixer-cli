@@ -75,6 +75,12 @@ def should_ignore(path: Path) -> bool:
     if any(part.startswith('.') for part in path.parts):
         return True
 
+    # Secret-bearing env files stay excluded by name, deliberately:
+    # '.env', '.env.production', 'config.env', 'secrets.env'
+    name = path.name
+    if name == '.env' or name.startswith('.env.') or name.endswith('.env'):
+        return True
+
     parts = set(path.parts)
     for pattern in IGNORE_PATTERNS:
         if '*' in pattern:

@@ -66,3 +66,27 @@ class TestIntendedExclusionsPreserved:
         # Documented intent of the '*.pyc' / '*.pyo' / '*.log' patterns;
         # inert under the old substring matching.
         assert should_ignore(Path(p)) is True
+
+
+class TestEnvFileProtection:
+    """Secret-bearing env files must stay excluded regardless of component
+    matching. Before the substring fix, 'config.env' was excluded only
+    incidentally (it contains 'env'); this guard makes it deliberate."""
+
+    @pytest.mark.parametrize("p", [
+        "/repo/.env",
+        "/repo/.env.production",
+        "/repo/config.env",
+        "/repo/secrets.env",
+        "/repo/sub/dir/prod.env",
+    ])
+    def test_env_files_ignored(self, p):
+        assert should_ignore(Path(p)) is True
+
+    def test_env_files_never_detected(self, tmp_path):
+        (tmp_path / "config.env").write_text("SYNTHETIC=1")
+        (tmp_path / ".env").write_text("SYNTHETIC=2")
+        (tmp_path / "app.py").write_text("print('hi')")
+        languages = detect_languages(tmp_path)
+        visible = [f.name for files in languages.values() for f in files]
+        assert visible == ['app.py']
