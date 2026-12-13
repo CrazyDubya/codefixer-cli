@@ -2,6 +2,7 @@
 Language detection module for CodeFixer.
 """
 
+import fnmatch
 import os
 from pathlib import Path
 from typing import Dict, List
@@ -62,18 +63,32 @@ IGNORE_PATTERNS = [
 ]
 
 def should_ignore(path: Path) -> bool:
-    """Check if a path should be ignored."""
-    path_str = str(path)
-    
-    # Check ignore patterns
-    for pattern in IGNORE_PATTERNS:
-        if pattern in path_str:
-            return True
-    
-    # Ignore hidden files and directories
+    """Check if a path should be ignored.
+
+    Plain patterns match a whole path component exactly ('env' ignores a
+    directory named 'env', never one named 'tmp31cujenv' or 'environments').
+    Patterns containing '*' are globs matched against the file or directory
+    name. Slash-wrapped patterns like '/build/' name a directory component.
+    """
+    # Ignore hidden files and directories (covers .git, .venv, .pytest_cache,
+    # .coverage, .DS_Store)
     if any(part.startswith('.') for part in path.parts):
         return True
-    
+
+    # Secret-bearing env files stay excluded by name, deliberately:
+    # '.env', '.env.production', 'config.env', 'secrets.env'
+    name = path.name
+    if name == '.env' or name.startswith('.env.') or name.endswith('.env'):
+        return True
+
+    parts = set(path.parts)
+    for pattern in IGNORE_PATTERNS:
+        if '*' in pattern:
+            if fnmatch.fnmatch(path.name, pattern):
+                return True
+        elif pattern.strip('/') in parts:
+            return True
+
     return False
 
 def detect_languages(repo_path: Path) -> Dict[str, List[Path]]:
